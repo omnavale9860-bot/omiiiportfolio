@@ -1303,6 +1303,15 @@
   @media (prefers-reduced-motion:reduce){.dsa-big{animation:none}}
   @media(max-width:480px){.dsa-grid{grid-template-columns:1fr 1fr}
     .dsa-pattern{padding:12px;font-size:.88rem;gap:8px}}
+  /* keep hero controls clear of the bottom nav on phones */
+  @media(max-width:900px){
+    .hero{padding-top:60px;padding-bottom:150px}
+    .hero .tagline{margin-top:14px}
+    .hero-bio{margin-top:14px;padding:14px 16px}
+    .headband{margin-top:14px}
+    .open-pill{margin-top:16px}
+    .hero-meta{margin-top:14px}
+  }
 
 </style>
 </head>
@@ -1497,6 +1506,19 @@
       <a class="pill-btn" href="https://www.linkedin.com/in/om-navale-a75b71374/" target="_blank" rel="noopener">LinkedIn ↗</a>
     </div>
     <div class="journey">
+      <article class="card j-card reveal">
+        <div>
+          <p class="j-when">Ongoing · Current</p>
+          <h3><u>UrbanScholar Innovations</u></h3>
+          <p class="j-role">Cybersecurity Intern</p>
+          <p class="j-kind">Internship · Cybersecurity</p>
+        </div>
+        <ul class="j-points">
+          <li>Currently interning in <b>cybersecurity</b> at <b>UrbanScholar Innovations</b> — this internship is <b>ongoing</b>.</li>
+          <li>Building hands-on security skills alongside my B.Tech AIDS studies and backend / AI projects.</li>
+        </ul>
+      </article>
+
       <article class="card j-card reveal">
         <div>
           <p class="j-when">Jan 2026 — Feb 2026</p>
@@ -1771,7 +1793,7 @@
       <p>I'm Om Navale, a B.Tech AIDS student and aspiring Software &amp; AI Engineer with 500+ DSA problems solved and 35+ backend APIs developed for hands-on practice. Passionate about backend development, AI automation and cybersecurity, I strive to build intelligent, secure and impactful solutions.</p>
       <p>I'm in my second year at Sanjay Ghodawat University, Kolhapur, Maharashtra, with hands-on experience in <b>React.js, JavaScript, C++, SQL, DBMS</b> and <b>REST API integration</b>.</p>
       <p>I've built an <b>AI-powered RAG finance assistant</b> that's live on Hugging Face, a <b>20+ page API-driven dashboard</b>, and a <b>cybersecurity workflow tool</b> — and developed <b>35+ backend APIs</b> for hands-on practice. I'm seeking a <b>Full-Stack Development or Software Development internship</b> to contribute to real-world products.</p>
-      <p>Beyond code, I'm a storyteller — I'm making <b>LOVE YA PYAAR</b>, a hand-drawn-style anime short film set in college life, scene by scene. It taught me the same lesson as programming: small, honest details are what people actually remember.</p>
+      <p>Beyond code, I'm a <b>story writer</b> in real life. Writing stories taught me the same lesson as programming: small, honest details are what people actually remember.</p>
       <p class="motto">“Learn patterns, not solutions. <span>Build things that matter.</span>” <span class="believe">HAAAA! Power up!</span></p>
       <div class="looking"><b>What I'm looking for:</b> a Full-Stack Development or Software Development internship where I can contribute to a real product, learn from a team that ships, and bring my React, Node.js, API and AI-building skills with me. Based in <b>Kolhapur, Maharashtra</b> — happy to talk about what works.</div>
       <div class="chips" aria-label="Languages">
@@ -1780,7 +1802,7 @@
         <span class="chip"><small>EN</small>English</span>
       </div>
       <div class="chips" aria-label="Interests" style="margin-top:12px">
-        <span class="chip">Anime &amp; storytelling</span>
+        <span class="chip">Story writing</span>
         <span class="chip">AI tools</span>
         <span class="chip">Cybersecurity</span>
         <span class="chip">Building in public</span>
@@ -2386,7 +2408,7 @@
   var back=document.getElementById("paletteBack"),input=document.getElementById("paletteInput"),list=document.getElementById("paletteList");
   function go(id){if(window.__omScrollToId)window.__omScrollToId(id);else document.getElementById(id).scrollIntoView({behavior:reduced?"auto":"smooth"});}
   var actions=[
-    {label:"✦  Go to Experience",hint:"01",keys:"experience deloitte walmart work",fn:function(){go("experience")}},
+    {label:"✦  Go to Experience",hint:"01",keys:"experience urbanscholar cybersecurity intern deloitte walmart work",fn:function(){go("experience")}},
     {label:"✦  Go to Projects",hint:"02",keys:"projects smartfinance blinkguard drowsiness dashboard azemux",fn:function(){go("projects")}},
     {label:"✦  Go to DSA — 500+ problems",hint:"03",keys:"dsa data structures algorithms patterns arrays trees heaps 500 problems leetcode",fn:function(){go("dsa")}},
     {label:"✦  Go to Skills",hint:"04",keys:"skills react cpp python",fn:function(){go("skills")}},
