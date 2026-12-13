@@ -3041,7 +3041,7 @@
     /* gentle compressor so stacked effects never turn harsh */
     var comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 8;
-    comp.attack.value = 0.003; comp.release.value = 0.24;
+    comp.attack.value = 0.001; comp.release.value = 0.24;
     master = ctx.createGain();
     master.gain.value = 0.9;
     master.connect(comp);
@@ -3116,7 +3116,7 @@
     noise({ filter: "highpass", f0: 1800, dur: 0.07, vol: 0.22, attack: 0.001 });
     noise({ filter: "lowpass", f0: 900, f1: 120, dur: 0.12, vol: 0.18, attack: 0.001 });
     tone({ type: "sine", f0: 220, f1: 60, dur: 0.1, vol: 0.12, attack: 0.001 });
-    crackle(3, 0.02, 0.08, 0.05);
+    crackle(3, 0.005, 0.04, 0.05);
   }
   function sHover(){
     tone({ type: "sine", f0: 1480 + Math.random() * 240, dur: 0.05, vol: 0.014, attack: 0.004 });
@@ -3161,7 +3161,7 @@
       noise({ filter: "highpass", f0: 1500, dur: 0.1, vol: 0.26, attack: 0.001 });
       noise({ filter: "lowpass", f0: 1100, f1: 90, dur: 0.3, vol: 0.24, attack: 0.001 });
       tone({ type: "sine", f0: 180, f1: 45, dur: 0.28, vol: 0.22, attack: 0.001 });
-      crackle(14, 0.02, 0.2, 0.07);
+      crackle(14, 0.005, 0.12, 0.07);
     } else {
       noise({ filter: "highpass", f0: 2000, dur: 0.06, vol: 0.14, attack: 0.001 });
       crackle(4, 0.02, 0.12, 0.04);
@@ -3169,7 +3169,7 @@
   }
   function sWhoosh(){
     /* section/window opens: cracker chain pops */
-    crackle(8, 0, 0.15, 0.06);
+    crackle(8, 0, 0.08, 0.06);
     noise({ filter: "lowpass", f0: 800, f1: 140, dur: 0.18, vol: 0.08, attack: 0.002 });
   }
   function sSkills(){
@@ -3245,7 +3245,7 @@
       if (!el || el.classList.contains("palette-item")) return;
       if (e.relatedTarget && el.contains(e.relatedTarget)) return;
       var now = performance.now();
-      if (now - lastHover < 110) return;
+      if (now - lastHover < 60) return;
       lastHover = now;
       sHover();
     }, { passive: true });
@@ -3291,7 +3291,7 @@
       entries.forEach(function(en){
         if (!en.isIntersecting || !ready() || document.hidden) return;
         var now = performance.now();
-        if (now - lastWhoosh < 1600) return;
+        if (now - lastWhoosh < 800) return;
         lastWhoosh = now;
         sWhoosh();
       });
