@@ -103,6 +103,23 @@
   body.sound-off .toggles .icon-sound-on{display:none}
   body.sound-off .toggles .icon-sound-off{display:block}
   body.sound-off #soundBtn{opacity:.6}
+  /* theme-music button: equalizer bars dance while the phonk plays */
+  #musicBtn{width:auto;padding:0 15px;border-radius:999px;display:flex;align-items:center;gap:9px}
+  #musicBtn .eq{display:flex;align-items:flex-end;gap:2.5px;height:14px}
+  #musicBtn .eq i{width:3px;height:14px;border-radius:2px;background:var(--amber);
+    transform-origin:50% 100%;transform:scaleY(.28);transition:transform .3s ease}
+  body.music-playing #musicBtn{background:rgba(255,110,20,.34);border-color:rgba(255,180,90,.8);
+    box-shadow:0 0 18px rgba(255,110,0,.5);color:#fff6ea}
+  body.music-playing #musicBtn .eq i{animation:eqDance .46s ease-in-out infinite alternate}
+  body.music-playing #musicBtn .eq i:nth-child(2){animation-duration:.34s;animation-delay:-.18s}
+  body.music-playing #musicBtn .eq i:nth-child(3){animation-duration:.58s;animation-delay:-.3s}
+  body.music-playing #musicBtn .eq i:nth-child(4){animation-duration:.4s;animation-delay:-.08s}
+  @keyframes eqDance{from{transform:scaleY(.22)}to{transform:scaleY(1)}}
+  #musicBtn .music-label{font-family:"JetBrains Mono",monospace;font-size:.68rem;font-weight:700;letter-spacing:.18em}
+  body.sound-off #musicBtn{opacity:.6}
+  body.motion-off #musicBtn .eq i{animation:none}
+  @media(max-width:380px){#musicBtn .music-label{display:none}#musicBtn{padding:0 12px}}
+  @media (prefers-reduced-motion:reduce){body.music-playing #musicBtn .eq i{animation:none;transform:scaleY(.8)}}
 
   /* ---------- side / bottom nav ---------- */
   .sidenav{
@@ -1524,6 +1541,9 @@
 <div class="progress" id="progress" aria-hidden="true"></div>
 
 <div class="toggles">
+  <button id="musicBtn" type="button" aria-label="Play theme music" aria-pressed="false" title="Theme music — play / pause">
+    <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="music-label">THEME</span>
+  </button>
   <button id="soundBtn" type="button" aria-label="Sound on — tap to mute" aria-pressed="true" title="Sound on / off">
     <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z" fill="currentColor" stroke="none"/><path d="M14.5 9.5a4 4 0 0 1 0 5M17.2 7a7.4 7.4 0 0 1 0 10"/></svg>
     <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z" fill="currentColor" stroke="none"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg>
@@ -1955,7 +1975,7 @@
           <p class="form-note" id="formNote">Opens your mail app with the message ready to send.</p>
         </div>
       </form>
-      <p class="hint-line">Secrets on this page: <b>⌘K</b> teleports · <b>clicking</b> fires a ki blast · embers <b>scatter from your cursor</b> · angry Goku <b>drops the skills</b> · <b>UNLEASH RAGE</b> breaks the power level · scrolling <b>glides &amp; stacks the projects</b> · the <b>sun/moon</b> switches to Ultra Instinct · every button <b>sounds off</b> (speaker, top-right, mutes).</p>
+      <p class="hint-line">Secrets on this page: <b>⌘K</b> teleports · <b>clicking</b> fires a ki blast · embers <b>scatter from your cursor</b> · angry Goku <b>drops the skills</b> · <b>UNLEASH RAGE</b> breaks the power level · scrolling <b>glides &amp; stacks the projects</b> · the <b>sun/moon</b> switches to Ultra Instinct · every button <b>sounds off</b> · the <b>THEME</b> button (top-right) plays the phonk beat — UNLEASH RAGE drops it too (speaker mutes everything).</p>
     </article>
   </section>
 
@@ -3378,6 +3398,250 @@
     tone({ type: "sine", f0: 2093, dur: 0.5, vol: 0.02, delay: 0.27, attack: 0.02 });
   }
 
+  /* ---- THEME MUSIC: a looping hard phonk beat, synthesized live ----
+     Dark D-minor cowbell lead over distorted 808s, kick, snare/clap and
+     fast swung hats at 140 BPM — the demo video's theme, no audio file.
+     A lookahead scheduler (25ms timer, 140ms horizon) queues 16th-note
+     steps, so the loop costs nothing per frame. It never autoplays:
+     one tap on the THEME button starts it, and UNLEASH RAGE drops it in
+     with the boom unless the visitor has paused it. It runs through the
+     same master as the effects (quieter, underneath them), so the
+     speaker toggle silences it too. */
+  var musicBtn = document.getElementById("musicBtn");
+  var musicPlaying = false;
+  var musicArmed = true;        /* rage may start it until manually paused */
+  var resumeAfterMute = false;
+  var hiddenResume = false;
+  var musicBus = null, duckBus = null, delaySend = null, shaper = null;
+  var schedTimer = null, rageMusicTimer = null;
+  var curStep = 0, nextStepTime = 0;
+  var STEP = 60 / 140 / 4;      /* one 16th note at 140 BPM */
+  var ROOTS = [38, 38, 34, 36]; /* D2 · D2 · Bb1 · C2 */
+  var KICKS = [[0,7,10], [0,7,10,14], [0,7,10], [0,6,10]];
+  var BASS = [ [[0,0,7],[10,0,4],[14,3,2]],
+               [[0,0,7],[10,-2,4],[14,0,2]],
+               [[0,0,7],[10,0,4],[14,2,2]],
+               [[0,0,9],[10,2,2],[14,2,2]] ];   /* [step, semitones, length] */
+  var MELODY = [ [74,0,0,77, 0,0,75,0, 0,0,74,0, 72,0,0,0],
+                 [74,0,0,77, 0,0,79,0, 0,0,77,0, 0,0,75,0],
+                 [77,0,0,74, 0,0,72,0, 0,0,70,0, 74,0,0,0],
+                 [75,0,0,74, 0,0,72,0, 0,0,69,0, 0,0,74,0] ]; /* cowbell, MIDI */
+
+  function mf(m){ return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function buildMusicGraph(){
+    if (musicBus || !ctx || !master) return;
+    musicBus = ctx.createGain();
+    musicBus.gain.value = 0.0001;
+    musicBus.connect(master);
+    /* melodic layer (cowbell + 808) ducks under every kick — the pump */
+    duckBus = ctx.createGain();
+    duckBus.connect(musicBus);
+    /* dotted-8th echo gives the cowbell its haunted space */
+    var delay = ctx.createDelay(1);
+    delay.delayTime.value = STEP * 3;
+    var fb = ctx.createGain(); fb.gain.value = 0.34;
+    var damp = ctx.createBiquadFilter();
+    damp.type = "lowpass"; damp.frequency.value = 2600;
+    var wet = ctx.createGain(); wet.gain.value = 0.22;
+    delaySend = ctx.createGain();
+    delaySend.connect(delay);
+    delay.connect(damp); damp.connect(fb); fb.connect(delay);
+    delay.connect(wet); wet.connect(duckBus);
+    /* saturation for the 808s */
+    shaper = ctx.createWaveShaper();
+    var curve = new Float32Array(256);
+    for (var i = 0; i < 256; i++) {
+      var x = i / 128 - 1;
+      curve[i] = Math.tanh(2.4 * x);
+    }
+    shaper.curve = curve;
+    shaper.connect(duckBus);
+  }
+
+  function mNoise(t, type, freq, q, dur, vol, dest){
+    var src = ctx.createBufferSource();
+    src.buffer = noiseBuf; src.loop = true;
+    var f = ctx.createBiquadFilter();
+    f.type = type; f.frequency.value = freq; f.Q.value = q;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(dest);
+    src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.05);
+  }
+  function mKick(t){
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(160, t);
+    osc.frequency.exponentialRampToValueAtTime(44, t + 0.11);
+    g.gain.setValueAtTime(0.72, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.27);
+    osc.connect(g); g.connect(musicBus);
+    osc.start(t); osc.stop(t + 0.32);
+    mNoise(t, "highpass", 3200, 0.7, 0.025, 0.1, musicBus);
+    duckBus.gain.setTargetAtTime(0.5, t, 0.006);
+    duckBus.gain.setTargetAtTime(1, t + 0.1, 0.09);
+  }
+  function m808(t, midi, dur){
+    var f = mf(midi);
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(f * 1.4, t);
+    osc.frequency.exponentialRampToValueAtTime(f, t + 0.035);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.44, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.16, t + dur * 0.65);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(shaper);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  }
+  function mCowbell(t, midi){
+    /* the classic two-square cowbell, pitched to the melody */
+    var f = mf(midi);
+    var bp = ctx.createBiquadFilter();
+    bp.type = "bandpass"; bp.frequency.value = f * 1.85; bp.Q.value = 1.05;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    [f, f * 1.483].forEach(function(fr){
+      var osc = ctx.createOscillator();
+      osc.type = "square"; osc.frequency.value = fr;
+      osc.connect(bp);
+      osc.start(t); osc.stop(t + 0.45);
+    });
+    bp.connect(g); g.connect(duckBus); g.connect(delaySend);
+  }
+  function mSnare(t, vol){
+    /* snare body + clap bursts layered, half-time on beat 3 */
+    mNoise(t, "bandpass", 1900, 0.9, 0.17, vol, musicBus);
+    mNoise(t, "highpass", 5200, 0.7, 0.09, vol * 0.5, musicBus);
+    [0, 0.012, 0.024].forEach(function(off){
+      mNoise(t + off, "bandpass", 1250, 1.6, 0.05, vol * 0.55, musicBus);
+    });
+    mNoise(t + 0.03, "bandpass", 1250, 1.4, 0.2, vol * 0.4, musicBus);
+    var osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(196, t);
+    osc.frequency.exponentialRampToValueAtTime(148, t + 0.09);
+    g.gain.setValueAtTime(vol * 0.4, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    osc.connect(g); g.connect(musicBus);
+    osc.start(t); osc.stop(t + 0.14);
+  }
+  function mHat(t, open, vol){
+    mNoise(t, "highpass", 7800, 0.7, open ? 0.32 : 0.045, vol, musicBus);
+  }
+
+  function scheduleStep(step, t){
+    var bar = step >> 4, s = step & 15;
+    var swing = (s % 2) ? STEP * 0.12 : 0;
+    if (KICKS[bar].indexOf(s) !== -1) mKick(t);
+    if (s === 8) mSnare(t, 0.21);
+    if (bar === 3 && (s === 12 || s === 14 || s === 15)) {
+      mSnare(t, s === 15 ? 0.15 : 0.09);   /* roll back into the loop */
+    }
+    BASS[bar].forEach(function(n){
+      if (n[0] === s) m808(t, ROOTS[bar] + n[1], n[2] * STEP * 0.96);
+    });
+    var note = MELODY[bar][s];
+    if (note) mCowbell(t + swing, note);
+    var hatVol = (s % 4 === 2) ? 0.075 : (s % 2 ? 0.038 : 0.052);
+    mHat(t + swing, s === 14 && bar % 2 === 1, hatVol);
+    if (s === 15 && bar === 1) mHat(t + STEP / 2, false, 0.06);
+    if (s === 15 && bar === 3) {
+      mHat(t + STEP / 3, false, 0.055);
+      mHat(t + STEP * 2 / 3, false, 0.07);
+    }
+  }
+  function scheduler(){
+    while (nextStepTime < ctx.currentTime + 0.14) {
+      scheduleStep(curStep, nextStepTime);
+      nextStepTime += STEP;
+      curStep = (curStep + 1) % 64;
+    }
+  }
+  function syncMusicBtn(){
+    document.body.classList.toggle("music-playing", musicPlaying);
+    if (!musicBtn) return;
+    musicBtn.setAttribute("aria-pressed", musicPlaying ? "true" : "false");
+    musicBtn.setAttribute("aria-label", musicPlaying ? "Pause theme music" : "Play theme music");
+  }
+  function startMusic(reset){
+    if (musicPlaying) return;
+    unlock();
+    if (!ctx || !master) return;
+    buildMusicGraph();
+    if (reset) curStep = 0;
+    musicPlaying = true;
+    musicArmed = true;
+    resumeAfterMute = false;
+    syncMusicBtn();
+    var now = ctx.currentTime;
+    musicBus.gain.cancelScheduledValues(now);
+    musicBus.gain.setTargetAtTime(0.58, now, 0.14);  /* under the effects */
+    nextStepTime = now + 0.07;
+    clearInterval(schedTimer);
+    schedTimer = setInterval(scheduler, 25);
+    scheduler();
+  }
+  function pauseMusic(){
+    if (!musicPlaying) return;
+    musicPlaying = false;
+    clearInterval(schedTimer);
+    schedTimer = null;
+    syncMusicBtn();
+    if (musicBus && ctx) {
+      var now = ctx.currentTime;
+      musicBus.gain.cancelScheduledValues(now);
+      musicBus.gain.setTargetAtTime(0.0001, now, 0.055);
+    }
+  }
+  if (musicBtn) {
+    musicBtn.addEventListener("click", function(){
+      clearTimeout(rageMusicTimer);
+      if (musicPlaying) {
+        musicArmed = false;   /* a manual pause sticks, even through rage */
+        pauseMusic();
+        sClick();
+      } else {
+        if (!enabled) {
+          var sb = document.getElementById("soundBtn");
+          if (sb) sb.click();   /* pressing THEME un-mutes first */
+        }
+        startMusic(true);
+      }
+    });
+  }
+  /* UNLEASH RAGE drops the theme in with the boom (~0.92s charge) */
+  function rageMusic(on){
+    clearTimeout(rageMusicTimer);
+    if (!on || !musicArmed || musicPlaying || !enabled) return;
+    rageMusicTimer = setTimeout(function(){
+      if (document.body.classList.contains("rage") &&
+          musicArmed && !musicPlaying && enabled) startMusic(true);
+    }, 920);
+  }
+  /* tab hidden: stop the scheduler; visible again: pick the loop back up */
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden) {
+      if (musicPlaying) {
+        hiddenResume = true;
+        clearInterval(schedTimer);
+        schedTimer = null;
+      }
+    } else if (hiddenResume) {
+      hiddenResume = false;
+      if (musicPlaying && enabled && ctx) {
+        nextStepTime = ctx.currentTime + 0.08;
+        clearInterval(schedTimer);
+        schedTimer = setInterval(scheduler, 25);
+        scheduler();
+      }
+    }
+  });
+
   /* ---- speaker toggle ---- */
   var soundBtn = document.getElementById("soundBtn");
   if (soundBtn) {
@@ -3387,11 +3651,20 @@
       soundBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
       soundBtn.setAttribute("aria-label", enabled ? "Sound on — tap to mute" : "Sound off — tap to unmute");
       if (!enabled) {
+        clearTimeout(rageMusicTimer);
+        if (musicPlaying) { resumeAfterMute = true; pauseMusic(); }
         if (master) master.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.03);
       } else {
         unlock();
         if (master) master.gain.setTargetAtTime(0.9, ctx.currentTime, 0.03);
         tone({ type: "triangle", f0: 880, f1: 1318, dur: 0.14, vol: 0.07 });
+        if (resumeAfterMute) {
+          resumeAfterMute = false;
+          startMusic(false);
+        } else if (document.body.classList.contains("rage") &&
+                   musicArmed && !musicPlaying) {
+          startMusic(true);
+        }
       }
     });
   }
@@ -3401,7 +3674,7 @@
      fire from the state watchers below, whichever path triggers them
      (button, ⌘K palette, keyboard…). Synthetic clicks are ignored. */
   var SPECIAL = { rageBtn: 1, nightBtn: 1, paletteBtn: 1, heroPalette: 1,
-                  soundBtn: 1, replayJutsu: 1 };
+                  soundBtn: 1, musicBtn: 1, replayJutsu: 1 };
   document.addEventListener("click", function(e){
     if (!e.isTrusted || !e.target.closest) return;
     var el = e.target.closest("a, button, [role='button']");
@@ -3444,7 +3717,10 @@
       if (is !== was) { was = is; fn(is); }
     }).observe(el, { attributes: true, attributeFilter: ["class"] });
   }
-  watchClass(document.body, "rage", function(on){ on ? sRage() : sCalm(); });
+  watchClass(document.body, "rage", function(on){
+    on ? sRage() : sCalm();
+    rageMusic(on);
+  });
   watchClass(document.body, "night", function(on){ sUltra(on); });
   watchClass(document.getElementById("paletteBack"), "open", function(on){ sPalette(on); });
 
